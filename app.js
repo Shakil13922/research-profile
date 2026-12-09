@@ -25,6 +25,27 @@ const oldThemes={sage:"sepia",warm:"cream",lavender:"sand"};
 let data = blank(); 
 let isAdmin = false;
 
+// Helper to format month and year
+function formatDate(month, year) {
+    if (!year) return "";
+    const m = parseInt(month, 10);
+    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    let mStr = (m >= 1 && m <= 12) ? monthNames[m - 1] + " " : "";
+    return mStr + year;
+}
+
+// Sort function for citing papers (Newest to Oldest)
+function sortCitations(list) {
+    return [...list].sort((a, b) => {
+        const yearA = parseInt(a.year, 10) || 0;
+        const yearB = parseInt(b.year, 10) || 0;
+        if (yearA !== yearB) return yearB - yearA;
+        const monthA = parseInt(a.month, 10) || 0;
+        const monthB = parseInt(b.month, 10) || 0;
+        return monthB - monthA;
+    });
+}
+
 // Fetch live data from Firebase
 function initCloudData() {
   db.collection("profile").doc("mainData").onSnapshot((doc) => {
@@ -297,7 +318,10 @@ document.addEventListener("click",e=>{
  }
  
  if(b.dataset.cite)openDialog("simpleDialog","CITATION STYLES",styleBlocks(p));
- if(b.dataset.cited){const list=citing(p);openDialog("simpleDialog","PAPERS CITING THIS PUBLICATION",list.length?list.map((c,i)=>`<div class="citation-block"><strong>${i+1}. ${esc(c.title)}</strong><p class="pub-meta">${esc([c.journal,c.year].filter(Boolean).join(" · "))}</p>${has(c.url)?`<a href="${esc(normUrl(c.url))}" target="_blank" rel="noopener">Open citing paper ↗</a>`:""}</div>`).join(""):"<p class='muted'>No citing-paper records have been added.</p>")}
+ if(b.dataset.cited){
+    const list=sortCitations(citing(p)); // <--- SORTED HERE
+    openDialog("simpleDialog","PAPERS CITING THIS PUBLICATION",list.length?list.map((c,i)=>`<div class="citation-block"><strong>${i+1}. ${esc(c.title)}</strong><p class="pub-meta">${esc([c.journal,formatDate(c.month, c.year)].filter(Boolean).join(" · "))}</p>${has(c.url)?`<a href="${esc(normUrl(c.url))}" target="_blank" rel="noopener">Open citing paper ↗</a>`:""}</div>`).join(""):"<p class='muted'>No citing-paper records have been added.</p>")
+ }
  
  if(b.dataset.db){
     const fields=[["Crossref (DOI)",p.doi],["PubMed",p.pubmed],["PMC",p.pmc],["Scopus",p.scopus],["Web of Science",p.wos]].filter(x=>has(x[1]));
@@ -316,7 +340,18 @@ function renderAdminLists(){
  if($("citationPublication"))$("citationPublication").innerHTML=data.publications.map(p=>`<option value="${esc(p.id)}">${esc(p.title||"Untitled")}</option>`).join("");
  
  if($("adminCitationList")){
-    $("adminCitationList").innerHTML=data.publications.flatMap(p=>citing(p).map((c,i)=>({p,c,i}))).map(({p,c,i})=>`<div class="admin-record"><div><strong>${esc(c.title)}</strong><small>Cites: ${esc(p.title)} · ${esc(c.year||"")}</small></div><div class="record-actions"><button data-edit-cite="${esc(p.id)}:${i}">Edit</button><button data-del-cite="${esc(p.id)}:${i}">Delete</button></div></div>`).join("")||"<p class='tiny-muted'>No citing papers added yet.</p>";
+    // Combine, Sort, and Render
+    let allCites = data.publications.flatMap(p=>citing(p).map((c,i)=>({p,c,i})));
+    allCites = allCites.sort((a, b) => {
+        const yearA = parseInt(a.c.year, 10) || 0;
+        const yearB = parseInt(b.c.year, 10) || 0;
+        if (yearA !== yearB) return yearB - yearA;
+        const monthA = parseInt(a.c.month, 10) || 0;
+        const monthB = parseInt(b.c.month, 10) || 0;
+        return monthB - monthA;
+    });
+
+    $("adminCitationList").innerHTML = allCites.map(({p,c,i})=>`<div class="admin-record"><div><strong>${esc(c.title)}</strong><small>Cites: ${esc(p.title)} · ${esc(formatDate(c.month,c.year))}</small></div><div class="record-actions"><button data-edit-cite="${esc(p.id)}:${i}">Edit</button><button data-del-cite="${esc(p.id)}:${i}">Delete</button></div></div>`).join("")||"<p class='tiny-muted'>No citing papers added yet.</p>";
  }
 }
 function linkRow(link={title:"",url:""}){return `<div class="repeat-row"><input aria-label="Link title" placeholder="Link title (e.g. ORCID)" value="${esc(link.title)}"><input aria-label="Profile URL" placeholder="URL (https://…)" value="${esc(link.url)}"><button type="button" class="remove-link">Remove</button></div>`}
@@ -408,7 +443,7 @@ function initAdmin(){
   const o=formObj(e.target),p=getPub(o.publicationId);
   if(!p){toast("Choose a publication first");return}
   const idx=o.citeIndex;
-  const citeData={title:o.title,year:o.year,journal:o.journal,url:o.url};
+  const citeData={title:o.title,month:o.month,year:o.year,journal:o.journal,url:o.url};
   
   if(idx!=="" && idx!==undefined){
       const existingIdx=parseInt(idx,10);
@@ -486,7 +521,7 @@ function initAdmin(){
   
   const ec=e.target.closest("[data-edit-cite]");
   if(ec){const [id,i]=ec.dataset.editCite.split(":");const p=getPub(id);if(!p)return;const c=p.citingPapers[+i];if(!c)return;
-   const f=$("citationForm");f.elements.publicationId.value=id;f.elements.title.value=c.title;f.elements.year.value=c.year||"";f.elements.journal.value=c.journal||"";f.elements.url.value=c.url||"";f.elements.citeIndex.value=i;
+   const f=$("citationForm");f.elements.publicationId.value=id;f.elements.title.value=c.title;f.elements.month.value=c.month||"";f.elements.year.value=c.year||"";f.elements.journal.value=c.journal||"";f.elements.url.value=c.url||"";f.elements.citeIndex.value=i;
    $("citationSubmitBtn").textContent="Update citing paper";$("cancelCitation").classList.remove("hidden");
    f.scrollIntoView({behavior:"smooth",block:"center"});return}
    
@@ -517,7 +552,7 @@ document.querySelectorAll(".filter-chip").forEach(chip=>{
  });
 });
 
-// --- MOVED LOGIN LOGIC OUTSIDE initAdmin() ---
+// --- LOGIN LOGIC ---
 if($("loginBtn")) {
     $("loginBtn").onclick = () => {
         const email = $("loginEmail").value;
@@ -538,7 +573,6 @@ if($("logoutBtn")) {
         auth.signOut();
     };
 }
-// ----------------------------------------------
 
 // Auth State Listener
 if($("authOverlay")) {
