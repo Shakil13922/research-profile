@@ -25,7 +25,7 @@ const oldThemes={sage:"sepia",warm:"cream",lavender:"sand"};
 let data = blank(); 
 let isAdmin = false;
 
-// Helper to format month and year
+// Helper to format month and year (Used ONLY in pop-ups now)
 function formatDate(month, year) {
     if (!year) return "";
     const m = parseInt(month, 10);
@@ -72,7 +72,6 @@ function initCloudData() {
             $("defaultTheme").value=data.settings.defaultTheme||"sepia";
         }
     }
-    // Handle URL hash for shared publications
     if($("profileName")) checkHash();
   });
 }
@@ -277,7 +276,8 @@ function renderPublicationList(){
  }
  
  $("publicationCount").textContent=`${arr.length} publication${arr.length===1?"":"s"}`;
- $("publicationList").innerHTML=arr.length?arr.map(p=>`<article class="pub-item"><div class="pub-row"><div><div class="pub-type">${esc(p.type||"Publication")}</div><a href="#" class="pub-title" data-detail="${esc(p.id)}">${esc(p.title||"Untitled publication")}</a><div class="pub-meta">${esc([p.journal,p.volume,p.pages].filter(Boolean).join(" · "))}</div><div class="pub-actions"><button data-cite="${esc(p.id)}">Cite</button><button data-cited="${esc(p.id)}">Cited papers (${citing(p).length})</button><button data-db="${esc(p.id)}">Major database links</button><button data-article="${esc(p.id)}">Read full article</button><button data-share="${esc(p.id)}">Share</button></div></div><div class="pub-count">${citing(p).length}</div><div class="pub-year">${esc(formatDate(p.month, p.year)||"—")}</div></div></article>`).join(""):"<div class='empty-state'>No publications match the selected filter.</div>";
+ // REVERTED: Main list now shows ONLY the Year.
+ $("publicationList").innerHTML=arr.length?arr.map(p=>`<article class="pub-item"><div class="pub-row"><div><div class="pub-type">${esc(p.type||"Publication")}</div><a href="#" class="pub-title" data-detail="${esc(p.id)}">${esc(p.title||"Untitled publication")}</a><div class="pub-meta">${esc([p.journal,p.volume,p.pages].filter(Boolean).join(" · "))}</div><div class="pub-actions"><button data-cite="${esc(p.id)}">Cite</button><button data-cited="${esc(p.id)}">Cited papers (${citing(p).length})</button><button data-db="${esc(p.id)}">Major database links</button><button data-article="${esc(p.id)}">Read full article</button><button data-share="${esc(p.id)}">Share</button></div></div><div class="pub-count">${citing(p).length}</div><div class="pub-year">${esc(p.year||"—")}</div></div></article>`).join(""):"<div class='empty-state'>No publications match the selected filter.</div>";
 }
 function renderCharts(){
  if(!$("citationChart"))return;
@@ -380,14 +380,20 @@ document.addEventListener("click",e=>{
  
  if(b.dataset.article)openArticle(p);
  
+ // FIXED SHARE BUTTON - Uses bulletproof copy fallback
  if(b.dataset.share){
     const url = location.href.split("#")[0] + `#publication-${encodeURIComponent(p.id)}`;
+    const textarea = document.createElement('textarea');
+    textarea.value = url;
+    document.body.appendChild(textarea);
+    textarea.select();
+    document.execCommand('copy');
+    document.body.removeChild(textarea);
+    toast("Publication link copied to clipboard!");
+    
+    // Also try native share on mobile
     if(navigator.share) {
         navigator.share({title: p.title, url: url}).catch(()=>{});
-    } else {
-        navigator.clipboard?.writeText(url)
-            .then(()=>toast("Publication link copied! You can paste it anywhere."))
-            .catch(()=>toast("Share is unavailable in this browser"));
     }
  }
 });
