@@ -72,6 +72,8 @@ function initCloudData() {
             $("defaultTheme").value=data.settings.defaultTheme||"sepia";
         }
     }
+    // Handle URL hash for shared publications
+    if($("profileName")) checkHash();
   });
 }
 
@@ -253,12 +255,29 @@ function renderPublicationList(){
  const active=[...document.querySelectorAll(".filter-chip.active")].map(b=>b.dataset.filter).filter(x=>x&&x!=="all");
  let arr=data.publications.filter(p=>[p.title,p.journal,p.authors,p.abstract,p.type].join(" ").toLowerCase().includes(q));
  if(active.length)arr=arr.filter(p=>active.some(k=>matchesFilter(p,k)));
+ 
+ // Updated sorting logic to include Month
  if(sort==="citedHigh")arr=[...arr].sort((a,b)=>citing(b).length-citing(a).length);
  else if(sort==="citedLow")arr=[...arr].sort((a,b)=>citing(a).length-citing(b).length);
- else if(sort==="newest")arr=[...arr].sort((a,b)=>(+b.year||0)-(+a.year||0));
- else if(sort==="oldest")arr=[...arr].sort((a,b)=>(+a.year||0)-(+b.year||0));
+ else if(sort==="newest"){
+     arr=[...arr].sort((a,b)=>{
+         const yA = parseInt(a.year, 10) || 0;
+         const yB = parseInt(b.year, 10) || 0;
+         if (yA !== yB) return yB - yA;
+         return (parseInt(b.month, 10)||0) - (parseInt(a.month, 10)||0);
+     });
+ }
+ else if(sort==="oldest"){
+     arr=[...arr].sort((a,b)=>{
+         const yA = parseInt(a.year, 10) || 0;
+         const yB = parseInt(b.year, 10) || 0;
+         if (yA !== yB) return yA - yB;
+         return (parseInt(a.month, 10)||0) - (parseInt(b.month, 10)||0);
+     });
+ }
+ 
  $("publicationCount").textContent=`${arr.length} publication${arr.length===1?"":"s"}`;
- $("publicationList").innerHTML=arr.length?arr.map(p=>`<article class="pub-item"><div class="pub-row"><div><div class="pub-type">${esc(p.type||"Publication")}</div><a href="#" class="pub-title" data-detail="${esc(p.id)}">${esc(p.title||"Untitled publication")}</a><div class="pub-meta">${esc([p.journal,p.volume,p.pages].filter(Boolean).join(" · "))}</div><div class="pub-actions"><button data-cite="${esc(p.id)}">Cite</button><button data-cited="${esc(p.id)}">Cited papers (${citing(p).length})</button><button data-db="${esc(p.id)}">Major database links</button><button data-article="${esc(p.id)}">Read full article</button><button data-share="${esc(p.id)}">Share</button></div></div><div class="pub-count">${citing(p).length}</div><div class="pub-year">${esc(p.year||"—")}</div></div></article>`).join(""):"<div class='empty-state'>No publications match the selected filter.</div>";
+ $("publicationList").innerHTML=arr.length?arr.map(p=>`<article class="pub-item"><div class="pub-row"><div><div class="pub-type">${esc(p.type||"Publication")}</div><a href="#" class="pub-title" data-detail="${esc(p.id)}">${esc(p.title||"Untitled publication")}</a><div class="pub-meta">${esc([p.journal,p.volume,p.pages].filter(Boolean).join(" · "))}</div><div class="pub-actions"><button data-cite="${esc(p.id)}">Cite</button><button data-cited="${esc(p.id)}">Cited papers (${citing(p).length})</button><button data-db="${esc(p.id)}">Major database links</button><button data-article="${esc(p.id)}">Read full article</button><button data-share="${esc(p.id)}">Share</button></div></div><div class="pub-count">${citing(p).length}</div><div class="pub-year">${esc(formatDate(p.month, p.year)||"—")}</div></div></article>`).join(""):"<div class='empty-state'>No publications match the selected filter.</div>";
 }
 function renderCharts(){
  if(!$("citationChart"))return;
@@ -281,6 +300,36 @@ function openArticle(p){
   if(url){window.open(linkOpen(url),"_blank","noopener");return}
   openDialog("simpleDialog","ARTICLE ACCESS","<p class='muted'>No PDF has been attached and no article landing-page link has been added for this publication.</p>");
 }
+
+// Function to check URL for shared publication links
+function checkHash() {
+    const hash = window.location.hash;
+    if (hash && hash.startsWith("#publication-")) {
+        const id = decodeURIComponent(hash.replace("#publication-", ""));
+        const p = getPub(id);
+        if (p) {
+            const infoRows = [
+                p.authors ? `<div class="detail-info-row"><span>Authors:</span> ${esc(p.authors)}</div>` : '',
+                p.journal ? `<div class="detail-info-row"><span>Journal:</span> ${esc(p.journal)}</div>` : '',
+                p.publisher ? `<div class="detail-info-row"><span>Publisher:</span> ${esc(p.publisher)}</div>` : '',
+                (p.volume || p.issue || p.pages) ? `<div class="detail-info-row"><span>Volume / Issue / Pages:</span> ${esc(p.volume || '')}${p.issue ? ' / ' + esc(p.issue) : ''}${p.pages ? ' / ' + esc(p.pages) : ''}</div>` : '',
+                p.year ? `<div class="detail-info-row"><span>Publication year:</span> ${esc(formatDate(p.month, p.year))}</div>` : '',
+                p.quartile ? `<div class="detail-info-row"><span>Quartile:</span> ${esc(p.quartile)}</div>` : ''
+            ].filter(Boolean).join('');
+
+            openDialog("detailDialog", "", `
+                <div class="detail-type">${esc(p.type || "Publication")}</div>
+                <h2 class="detail-title">${esc(p.title)}</h2>
+                <div class="detail-info-box">${infoRows}</div>
+                <h3 class="detail-subheading">Abstract</h3>
+                <p class="detail-abstract">${esc(p.abstract || "No abstract provided.")}</p>
+                <h3 class="detail-subheading">Citation records</h3>
+                <p class="detail-citations-count">${citing(p).length} citing-paper record(s) listed.</p>
+            `);
+        }
+    }
+}
+
 document.addEventListener("click",e=>{
  const close=e.target.closest("[data-close]");if(close){const d=$(close.dataset.close);if(d&&d.open)d.close();return}
  const c=e.target.closest("[data-copy]");if(c){navigator.clipboard?.writeText(decodeURIComponent(c.dataset.copy)).then(()=>toast("Citation copied")).catch(()=>toast("Copy is unavailable in this browser"));return}
@@ -302,7 +351,7 @@ document.addEventListener("click",e=>{
         p.journal ? `<div class="detail-info-row"><span>Journal:</span> ${esc(p.journal)}</div>` : '',
         p.publisher ? `<div class="detail-info-row"><span>Publisher:</span> ${esc(p.publisher)}</div>` : '',
         (p.volume || p.issue || p.pages) ? `<div class="detail-info-row"><span>Volume / Issue / Pages:</span> ${esc(p.volume || '')}${p.issue ? ' / ' + esc(p.issue) : ''}${p.pages ? ' / ' + esc(p.pages) : ''}</div>` : '',
-        p.year ? `<div class="detail-info-row"><span>Publication year:</span> ${esc(p.year)}</div>` : '',
+        p.year ? `<div class="detail-info-row"><span>Publication year:</span> ${esc(formatDate(p.month, p.year))}</div>` : '',
         p.quartile ? `<div class="detail-info-row"><span>Quartile:</span> ${esc(p.quartile)}</div>` : ''
     ].filter(Boolean).join('');
 
@@ -319,7 +368,7 @@ document.addEventListener("click",e=>{
  
  if(b.dataset.cite)openDialog("simpleDialog","CITATION STYLES",styleBlocks(p));
  if(b.dataset.cited){
-    const list=sortCitations(citing(p)); // <--- SORTED HERE
+    const list=sortCitations(citing(p)); 
     openDialog("simpleDialog","PAPERS CITING THIS PUBLICATION",list.length?list.map((c,i)=>`<div class="citation-block"><strong>${i+1}. ${esc(c.title)}</strong><p class="pub-meta">${esc([c.journal,formatDate(c.month, c.year)].filter(Boolean).join(" · "))}</p>${has(c.url)?`<a href="${esc(normUrl(c.url))}" target="_blank" rel="noopener">Open citing paper ↗</a>`:""}</div>`).join(""):"<p class='muted'>No citing-paper records have been added.</p>")
  }
  
@@ -330,17 +379,26 @@ document.addEventListener("click",e=>{
  }
  
  if(b.dataset.article)openArticle(p);
- if(b.dataset.share){const url=location.href.split("#")[0]+`#publication-${encodeURIComponent(p.id)}`;if(navigator.share)navigator.share({title:p.title,url}).catch(()=>{});else navigator.clipboard?.writeText(url).then(()=>toast("Publication link copied")).catch(()=>toast("Share is unavailable"))}
+ 
+ if(b.dataset.share){
+    const url = location.href.split("#")[0] + `#publication-${encodeURIComponent(p.id)}`;
+    if(navigator.share) {
+        navigator.share({title: p.title, url: url}).catch(()=>{});
+    } else {
+        navigator.clipboard?.writeText(url)
+            .then(()=>toast("Publication link copied! You can paste it anywhere."))
+            .catch(()=>toast("Share is unavailable in this browser"));
+    }
+ }
 });
 
 function renderAdminLists(){
  if(!$("adminDegreeList"))return;
  $("adminDegreeList").innerHTML=data.degrees.map(d=>`<div class="admin-record"><div><strong>${esc(d.degree||"Degree")} · ${esc(d.year||"")}</strong><small>${esc([d.department,d.university,d.title].filter(Boolean).join(" · "))}${has(d.pdfData)?" · PDF attached":(has(d.pdfUrl)?" · Drive link set":"")}</small></div><div class="record-actions"><button data-edit-degree="${esc(d.id)}">Edit</button><button data-del-degree="${esc(d.id)}">Delete</button></div></div>`).join("")||"<p class='tiny-muted'>No degrees added yet.</p>";
- $("adminPublicationList").innerHTML=data.publications.map(p=>`<div class="admin-record"><div><strong>${esc(p.title||"Untitled")}</strong><small>${esc([p.year,p.journal].filter(Boolean).join(" · "))} · ${citing(p).length} citations${has(p.pdfData)?" · PDF attached":(has(p.pdf)?" · link set":"")}</small></div><div class="record-actions"><button data-edit-pub="${esc(p.id)}">Edit</button><button data-del-pub="${esc(p.id)}">Delete</button></div></div>`).join("")||"<p class='tiny-muted'>No publications added yet.</p>";
+ $("adminPublicationList").innerHTML=data.publications.map(p=>`<div class="admin-record"><div><strong>${esc(p.title||"Untitled")}</strong><small>${esc([formatDate(p.month, p.year),p.journal].filter(Boolean).join(" · "))} · ${citing(p).length} citations${has(p.pdfData)?" · PDF attached":(has(p.pdf)?" · link set":"")}</small></div><div class="record-actions"><button data-edit-pub="${esc(p.id)}">Edit</button><button data-del-pub="${esc(p.id)}">Delete</button></div></div>`).join("")||"<p class='tiny-muted'>No publications added yet.</p>";
  if($("citationPublication"))$("citationPublication").innerHTML=data.publications.map(p=>`<option value="${esc(p.id)}">${esc(p.title||"Untitled")}</option>`).join("");
  
  if($("adminCitationList")){
-    // Combine, Sort, and Render
     let allCites = data.publications.flatMap(p=>citing(p).map((c,i)=>({p,c,i})));
     allCites = allCites.sort((a, b) => {
         const yearA = parseInt(a.c.year, 10) || 0;
@@ -592,5 +650,6 @@ if($("authOverlay")) {
     initCloudData();
     initTheme();
     updateChipStates();
+    window.addEventListener('hashchange', checkHash);
 }
 })();
