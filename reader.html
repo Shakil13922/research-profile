@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reading page | Research Profile</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="styles.css">
+<style>
+.reader-shell{max-width:1100px;margin:20px auto 40px;padding:0 16px}
+.reader-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+.reader-title{font:750 18px Manrope}
+.reader-frame{width:100%;height:calc(100vh - 175px);min-height:420px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.reader-msg{padding:22px;background:var(--panel);border:1px solid var(--line);border-radius:14px;color:var(--muted);font-size:13px}
+</style></head>
+<body>
+<nav class="topbar"><a class="brand" href="index.html"><span class="brand-mark">R</span><span>Research Profile</span></a><div class="navlinks"><a href="index.html">Back to profile ↗</a></div></nav>
+<main class="reader-shell">
+<div class="reader-bar"><div><div class="eyebrow">READING PAGE</div><div class="reader-title" id="readerTitle">Document</div></div><a class="secondary-btn" id="readerDownload" href="#" download>Download PDF</a></div>
+<p id="readerMsg" class="reader-msg" hidden></p>
+<iframe id="readerFrame" class="reader-frame" title="PDF reader" hidden></iframe>
+</main>
+<script>
+(function(){
+ var KEY="researchProfileReviewDataV2";
+ var params=new URLSearchParams(location.search);
+ var type=params.get("type"),id=params.get("id");
+ var titleEl=document.getElementById("readerTitle"),frame=document.getElementById("readerFrame"),msg=document.getElementById("readerMsg"),dl=document.getElementById("readerDownload");
+ var data={};try{data=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){data={}}
+ var item=null;
+ if(type==="degree"){item=(data.degrees||[]).filter(function(d){return d.id===id})[0]}
+ else{item=(data.publications||[]).filter(function(p){return p.id===id})[0]}
+ if(!item||!item.pdfData){
+   msg.hidden=false;msg.textContent="No PDF is stored for this item in this browser. Add a PDF in the admin dashboard, and open both pages from the same local server.";
+   dl.style.display="none";return;
+ }
+ titleEl.textContent=(type==="degree")?("Full text · "+(item.title||item.degree||"Academic degree")):(item.title||"Full article");
+ try{
+   var parts=String(item.pdfData).split(",");
+   var bin=atob(parts[1]||"");
+   var bytes=new Uint8Array(bin.length);
+   for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+   var blob=new Blob([bytes],{type:"application/pdf"});
+   var url=URL.createObjectURL(blob);
+   frame.src=url;frame.hidden=false;
+   dl.href=url;dl.download=item.pdfName||"document.pdf";
+   document.title=(item.title||item.degree||"Document")+" | Reading page";
+ }catch(err){
+   msg.hidden=false;msg.textContent="The stored PDF could not be opened. It may be corrupted or the browser storage was cleared.";
+   dl.style.display="none";
+ }
+})();
+</script>
+</body></html>

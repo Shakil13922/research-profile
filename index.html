@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f1e7d3"><title>Research Profile | Academic Portfolio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+</head>
+<body>
+<nav class="topbar"><a class="brand" href="#top"><span class="brand-mark">R</span><span>Research Profile</span></a>
+<div class="navlinks"><a href="#about">About</a><a href="#degrees">Academic degree</a><a href="#publications">Publications</a><a class="contact-link" href="#contact">Contact</a></div></nav>
+<main id="top" class="page-shell">
+<section class="profile-card panel"><div class="profile-main"><div class="avatar" id="avatar">Your<br>Photo</div><div class="profile-copy"><div class="eyebrow">ACADEMIC RESEARCHER</div><h1 id="profileName">Loading...</h1><p id="profileAffiliation" class="muted"></p><p id="profileEmail" class="muted"></p><div class="research-line"><strong>Research interests</strong><span id="profileInterests"></span></div></div></div>
+<div class="profile-bottom"><div class="online"><div class="eyebrow">FIND ME ONLINE</div><div id="socialLinks" class="social-links"></div></div><div class="metrics-mini" id="metricsMini"></div></div></section>
+<div class="main-grid"><div class="left-column">
+<section id="about" class="panel about-card"><div class="section-heading"><span class="section-icon">A</span><h2>About me</h2></div><p id="profileBio" class="body-copy"></p></section>
+<section id="degrees" class="panel degree-panel"><div class="section-heading"><span class="section-icon">02</span><h2>Academic degree</h2></div><div id="degreeList" class="degree-list"></div></section>
+<section id="publications" class="panel publication-panel"><div class="section-heading"><span class="section-icon">03</span><h2>Publication record</h2></div>
+<div class="publication-tools"><input id="searchInput" type="search" placeholder="Search publications by title, journal or keyword…" aria-label="Search publications"><span id="publicationCount" class="muted count-label">0 publications</span></div>
+<div class="filter-row">
+<div class="filter-chips" id="filterChips" role="group" aria-label="Filter publications by indexing">
+<button type="button" class="filter-chip" data-filter="all">All</button>
+<button type="button" class="filter-chip" data-filter="wos">Web of Science</button>
+<button type="button" class="filter-chip" data-filter="pubmed">PubMed</button>
+<button type="button" class="filter-chip" data-filter="pmc">PMC</button>
+<button type="button" class="filter-chip" data-filter="scopus">Scopus</button>
+<button type="button" class="filter-chip" data-filter="other">Other / not indexed</button>
+<button type="button" class="filter-chip" data-filter="preprint">Preprint</button>
+<button type="button" class="filter-chip" data-filter="conference">Conference paper</button>
+</div>
+<div class="sort-group"><label for="sortSelect">Sort by</label><select id="sortSelect"><option value="none">None</option><option value="citedHigh">Citation count (high to low)</option><option value="citedLow">Citation count (low to high)</option><option value="newest">Year (recent to old)</option><option value="oldest">Year (old to recent)</option></select></div>
+</div>
+<div class="pub-table-wrap"><div class="pub-table-head"><span>Title</span><span>Cited by</span><span>Year</span></div><div id="publicationList" class="publication-list"></div></div></section>
+</div><aside class="right-column">
+<section class="panel side-card"><div class="section-heading"><span class="section-icon">B</span><h2>Citation metrics</h2></div><div id="citationChart" class="chart-wrap"></div><div id="citationChartLabels" class="chart-labels"></div></section>
+<section class="panel side-card"><div class="section-heading"><span class="section-icon">C</span><h2>Journal quartiles</h2></div><div id="quartileChart" class="pie-area"></div><div id="quartileLegend" class="legend"></div><p class="tiny-muted">Quartile information is entered manually for each publication.</p></section>
+<section class="panel side-card"><div class="section-heading"><span class="section-icon">D</span><h2>Article indexing</h2></div><div id="indexingList" class="indexing-list"></div><p class="tiny-muted">A publication may be counted in more than one database.</p></section>
+</aside></div>
+<footer id="contact" class="footer"><span>Research Profile</span><span id="visitorCount" hidden></span><span id="footerEmail"></span></footer>
+</main>
+<dialog id="detailDialog" class="detail-dialog"><div class="dialog-top"><span class="eyebrow">PUBLICATION DETAILS</span><button class="icon-button" data-close="detailDialog" aria-label="Close">×</button></div><div id="detailContent"></div></dialog>
+<dialog id="simpleDialog" class="detail-dialog"><div class="dialog-top"><span class="eyebrow" id="simpleTitle">DETAILS</span><button class="icon-button" data-close="simpleDialog" aria-label="Close">×</button></div><div id="simpleContent"></div></dialog>
+<div class="visitor-theme" aria-label="Visitor background colour setting"><label for="visitorTheme">Background</label><select id="visitorTheme" title="Change website background colour"><option value="sepia">Warm sepia</option><option value="cream">Soft cream</option><option value="sand">Muted sand</option><option value="blue">Dusty blue</option><option value="grey">Warm grey</option></select></div>
+<div id="toast" class="toast" role="status"></div><script src="app.js"></script></body></html>
