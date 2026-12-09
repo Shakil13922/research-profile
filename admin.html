@@ -47,7 +47,10 @@
 <div id="tab-citations" class="tab-pane"><h2>Citing-paper records</h2><p class="muted">Add each distinct paper that cites one of your publications. Citation totals, h-index and threshold metrics are calculated from these records. Duplicates within the same publication are blocked.</p>
 <form id="citationForm" class="form-grid">
 <input type="hidden" name="citeIndex">
-<label class="full">Your publication<select name="publicationId" id="citationPublication" required></select></label><label class="full">Citing paper title<input name="title" required placeholder="Title of the paper that cites yours"></label><label>Publication year<input name="year" type="number" placeholder="2026"></label><label>Journal name<input name="journal" placeholder="Journal name"></label><label class="full">Citing paper link / DOI<input name="url" placeholder="https://doi.org/…"></label>
+<label class="full">Your publication<select name="publicationId" id="citationPublication" required></select></label><label class="full">Citing paper title<input name="title" required placeholder="Title of the paper that cites yours"></label>
+<label>Publication month (1-12)<input name="month" type="number" min="1" max="12" placeholder="e.g. 8"></label>
+<label>Publication year<input name="year" type="number" placeholder="2026"></label>
+<label class="full">Journal name<input name="journal" placeholder="Journal name"></label><label class="full">Citing paper link / DOI<input name="url" placeholder="https://doi.org/…"></label>
 <div class="full button-row"><button class="primary-btn" type="submit" id="citationSubmitBtn">Add citing paper</button><button class="text-btn hidden" type="button" id="cancelCitation">Cancel edit</button></div></form>
 <div class="subsection"><h3>Recorded citing papers</h3><div id="adminCitationList" class="admin-record-list"></div></div></div>
 <div id="tab-settings" class="tab-pane"><h2>Display settings</h2><p class="muted">Choose which citation thresholds may appear publicly. A metric appears only when achieved.</p>
