@@ -502,22 +502,6 @@ function initAdmin(){
   const dc=e.target.closest("[data-del-cite]");
   if(dc){const [id,i]=dc.dataset.delCite.split(":");const p=getPub(id);if(!p)return;p.citingPapers.splice(+i,1);save();return}
  });
- 
- // Login Logic
- $("loginBtn").onclick = () => {
-    const email = $("loginEmail").value;
-    const pass = $("loginPassword").value;
-    $("loginBtn").textContent = "Logging in...";
-    auth.signInWithEmailAndPassword(email, pass).catch(err => {
-        $("loginError").textContent = err.message;
-        $("loginError").style.display = "block";
-        $("loginBtn").textContent = "Log In";
-    });
- };
- $("logoutBtn").onclick = (e) => {
-    e.preventDefault();
-    auth.signOut();
- };
 }
 function updateChipStates(){
  const all=document.querySelector('.filter-chip[data-filter="all"]');
@@ -534,6 +518,28 @@ document.querySelectorAll(".filter-chip").forEach(chip=>{
   updateChipStates();renderPublicationList();
  });
 });
+
+// --- FIXED: Moved Login Logic outside so it works immediately ---
+if($("loginBtn")) {
+    $("loginBtn").onclick = () => {
+        const email = $("loginEmail").value;
+        const pass = $("loginPassword").value;
+        $("loginBtn").textContent = "Logging in...";
+        $("loginError").style.display = "none";
+        
+        auth.signInWithEmailAndPassword(email, pass).catch(err => {
+            $("loginError").textContent = err.message;
+            $("loginError").style.display = "block";
+            $("loginBtn").textContent = "Log In";
+        });
+    };
+}
+if($("logoutBtn")) {
+    $("logoutBtn").onclick = (e) => {
+        e.preventDefault();
+        auth.signOut();
+    };
+}
 
 // Auth State Listener
 if($("authOverlay")) {
