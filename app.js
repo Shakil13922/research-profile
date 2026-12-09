@@ -36,14 +36,12 @@ function initCloudData() {
     if($("profileName")) renderPublic();
     if($("adminDegreeList")) renderAdminLists();
     if(isAdmin) {
-        // If admin form is empty, pre-fill it with loaded data
         const currentBio = $("profileForm").elements.bio.value;
         if(!currentBio) {
             fillForm($("profileForm"),data.profile); 
             renderLinkEditor();
             if(data.profile.photo){$("photoPreview").src=data.profile.photo;$("photoPreview").hidden=false}
         }
-        // Update settings checkboxes
         if($("settingsForm").elements.i10) {
             $("settingsForm").elements.i10.checked=data.settings.i10;
             $("settingsForm").elements.i50.checked=data.settings.i50;
@@ -519,7 +517,7 @@ document.querySelectorAll(".filter-chip").forEach(chip=>{
  });
 });
 
-// --- FIXED: Moved Login Logic outside so it works immediately ---
+// --- MOVED LOGIN LOGIC OUTSIDE initAdmin() ---
 if($("loginBtn")) {
     $("loginBtn").onclick = () => {
         const email = $("loginEmail").value;
@@ -540,6 +538,7 @@ if($("logoutBtn")) {
         auth.signOut();
     };
 }
+// ----------------------------------------------
 
 // Auth State Listener
 if($("authOverlay")) {
