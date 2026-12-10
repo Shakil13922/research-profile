@@ -46,15 +46,20 @@
 <div class="full"><label>Full-text PDF (attach a small file — optional)</label><div class="photo-picker"><label class="upload-btn" for="pubPdfFile">＋ Attach PDF</label><input id="pubPdfFile" type="file" accept="application/pdf" hidden><span class="tiny-muted" id="pubPdfName">No PDF attached</span><button type="button" id="removePubPdf" class="text-btn">Remove PDF</button><span class="tiny-muted">For files above 1.5 MB, use the Google Drive URL above instead.</span></div></div>
 <label class="full">Abstract<textarea name="abstract" rows="5" placeholder="Publication abstract…"></textarea></label>
 <div class="full button-row"><button class="primary-btn" type="submit">Save publication</button><button class="text-btn" type="button" id="cancelPublication">Cancel</button></div></form></div>
-<div id="tab-citations" class="tab-pane"><h2>Citing-paper records</h2><p class="muted">Add each distinct paper that cites one of your publications. Citation totals, h-index and threshold metrics are calculated from these records. Duplicates within the same publication are blocked.</p>
+<div id="tab-citations" class="tab-pane"><h2>Citing-paper records</h2><p class="muted">Expand a publication below to view or add citing papers. Citation totals, h-index and threshold metrics are calculated from these records.</p>
+<div id="adminCitationGroupedList" class="admin-record-list"></div>
+
+<div id="citationFormContainer" class="hidden">
 <form id="citationForm" class="form-grid">
 <input type="hidden" name="citeIndex">
-<label class="full">Your publication<select name="publicationId" id="citationPublication" required></select></label><label class="full">Citing paper title<input name="title" required placeholder="Title of the paper that cites yours"></label>
+<input type="hidden" name="publicationId" id="citationPublication">
+<label class="full">Citing paper title<input name="title" required placeholder="Title of the paper that cites yours"></label>
 <label>Publication month (1-12)<input name="month" type="number" min="1" max="12" placeholder="e.g. 8"></label>
 <label>Publication year<input name="year" type="number" placeholder="2026"></label>
 <label class="full">Journal name<input name="journal" placeholder="Journal name"></label><label class="full">Citing paper link / DOI<input name="url" placeholder="https://doi.org/…"></label>
-<div class="full button-row"><button class="primary-btn" type="submit" id="citationSubmitBtn">Add citing paper</button><button class="text-btn hidden" type="button" id="cancelCitation">Cancel edit</button></div></form>
-<div class="subsection"><h3>Recorded citing papers</h3><div id="adminCitationList" class="admin-record-list"></div></div></div>
+<div class="full button-row"><button class="primary-btn" type="submit" id="citationSubmitBtn">Add citing paper</button><button class="text-btn hidden" type="button" id="cancelCitation">Cancel</button></div></form>
+</div>
+</div>
 <div id="tab-settings" class="tab-pane"><h2>Display settings</h2><p class="muted">Choose which citation thresholds may appear publicly. A metric appears only when achieved.</p>
 <form id="settingsForm" class="settings-form"><label class="check-row"><input type="checkbox" name="i10" checked> Show i10-style metric when achieved (10+ citations)</label><label class="check-row"><input type="checkbox" name="i50" checked> Show i50-style metric when achieved (50+ citations)</label><label class="check-row"><input type="checkbox" name="i100" checked> Show i100-style metric when achieved (100+ citations)</label><label class="check-row"><input type="checkbox" name="yearChart" checked> Show yearly citation chart</label><label class="check-row"><input type="checkbox" name="showVisitorCount"> Show visitor count on the public page (private for now)</label><button class="primary-btn" type="submit">Save display settings</button></form>
 <div class="subsection"><h3>Visitor counter</h3><p class="muted">This browser has recorded <strong id="visitorStat">0</strong> visit(s) to the public page. The counter is private to you for now — tick the option above when you want visitors to see it.</p></div>
