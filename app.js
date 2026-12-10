@@ -402,18 +402,22 @@ function renderAdminLists(){
  if($("adminCitationGroupedList")){
     $("adminCitationGroupedList").innerHTML = data.publications.map(p => {
         const cites = sortCitations(citing(p));
-        const citesHtml = cites.map((c, i) => `
-            <div class="admin-record" style="background:var(--panel); margin-bottom:8px;">
+        const citesHtml = cites.map((c) => {
+            const originalIdx = p.citingPapers.indexOf(c);
+            // CHANGED: Added background:#ffffff and box-shadow for deeper white look
+            return `
+            <div class="admin-record" style="background:#ffffff; border:1px solid var(--line); margin-bottom:8px; box-shadow:0 2px 5px rgba(0,0,0,0.03);">
                 <div>
                     <strong>${esc(c.title)}</strong>
                     <small>${esc(formatDate(c.month, c.year))} · ${esc(c.journal || '')}</small>
                 </div>
                 <div class="record-actions">
-                    <button data-edit-cite="${esc(p.id)}:${i}">Edit</button>
-                    <button data-del-cite="${esc(p.id)}:${i}">Delete</button>
+                    <button data-edit-cite="${esc(p.id)}:${originalIdx}">Edit</button>
+                    <button data-del-cite="${esc(p.id)}:${originalIdx}">Delete</button>
                 </div>
             </div>
-        `).join('');
+        `;
+        }).join('');
 
         return `
             <div class="citation-card panel" style="margin-bottom:15px; padding:15px; background:var(--soft); border:1px solid var(--line);">
@@ -531,7 +535,6 @@ function initAdmin(){
   const idx=o.citeIndex;
   const citeData={title:o.title,month:o.month,year:o.year,journal:o.journal,url:o.url};
   
-  // Removed the duplicate check here as requested!
   if(idx!=="" && idx!==undefined){
       const existingIdx=parseInt(idx,10);
       p.citingPapers[existingIdx]=citeData;
