@@ -255,7 +255,6 @@ function renderPublicationList(){
  let arr=data.publications.filter(p=>[p.title,p.journal,p.authors,p.abstract,p.type].join(" ").toLowerCase().includes(q));
  if(active.length)arr=arr.filter(p=>active.some(k=>matchesFilter(p,k)));
  
- // Updated sorting logic to include Month
  if(sort==="citedHigh")arr=[...arr].sort((a,b)=>citing(b).length-citing(a).length);
  else if(sort==="citedLow")arr=[...arr].sort((a,b)=>citing(a).length-citing(b).length);
  else if(sort==="newest"){
@@ -276,7 +275,6 @@ function renderPublicationList(){
  }
  
  $("publicationCount").textContent=`${arr.length} publication${arr.length===1?"":"s"}`;
- // REVERTED: Main list now shows ONLY the Year.
  $("publicationList").innerHTML=arr.length?arr.map(p=>`<article class="pub-item"><div class="pub-row"><div><div class="pub-type">${esc(p.type||"Publication")}</div><a href="#" class="pub-title" data-detail="${esc(p.id)}">${esc(p.title||"Untitled publication")}</a><div class="pub-meta">${esc([p.journal,p.volume,p.pages].filter(Boolean).join(" · "))}</div><div class="pub-actions"><button data-cite="${esc(p.id)}">Cite</button><button data-cited="${esc(p.id)}">Cited papers (${citing(p).length})</button><button data-db="${esc(p.id)}">Major database links</button><button data-article="${esc(p.id)}">Read full article</button><button data-share="${esc(p.id)}">Share</button></div></div><div class="pub-count">${citing(p).length}</div><div class="pub-year">${esc(p.year||"—")}</div></div></article>`).join(""):"<div class='empty-state'>No publications match the selected filter.</div>";
 }
 function renderCharts(){
@@ -380,7 +378,6 @@ document.addEventListener("click",e=>{
  
  if(b.dataset.article)openArticle(p);
  
- // FIXED SHARE BUTTON - Uses bulletproof copy fallback
  if(b.dataset.share){
     const url = location.href.split("#")[0] + `#publication-${encodeURIComponent(p.id)}`;
     const textarea = document.createElement('textarea');
@@ -391,7 +388,6 @@ document.addEventListener("click",e=>{
     document.body.removeChild(textarea);
     toast("Publication link copied to clipboard!");
     
-    // Also try native share on mobile
     if(navigator.share) {
         navigator.share({title: p.title, url: url}).catch(()=>{});
     }
@@ -402,20 +398,37 @@ function renderAdminLists(){
  if(!$("adminDegreeList"))return;
  $("adminDegreeList").innerHTML=data.degrees.map(d=>`<div class="admin-record"><div><strong>${esc(d.degree||"Degree")} · ${esc(d.year||"")}</strong><small>${esc([d.department,d.university,d.title].filter(Boolean).join(" · "))}${has(d.pdfData)?" · PDF attached":(has(d.pdfUrl)?" · Drive link set":"")}</small></div><div class="record-actions"><button data-edit-degree="${esc(d.id)}">Edit</button><button data-del-degree="${esc(d.id)}">Delete</button></div></div>`).join("")||"<p class='tiny-muted'>No degrees added yet.</p>";
  $("adminPublicationList").innerHTML=data.publications.map(p=>`<div class="admin-record"><div><strong>${esc(p.title||"Untitled")}</strong><small>${esc([formatDate(p.month, p.year),p.journal].filter(Boolean).join(" · "))} · ${citing(p).length} citations${has(p.pdfData)?" · PDF attached":(has(p.pdf)?" · link set":"")}</small></div><div class="record-actions"><button data-edit-pub="${esc(p.id)}">Edit</button><button data-del-pub="${esc(p.id)}">Delete</button></div></div>`).join("")||"<p class='tiny-muted'>No publications added yet.</p>";
- if($("citationPublication"))$("citationPublication").innerHTML=data.publications.map(p=>`<option value="${esc(p.id)}">${esc(p.title||"Untitled")}</option>`).join("");
  
- if($("adminCitationList")){
-    let allCites = data.publications.flatMap(p=>citing(p).map((c,i)=>({p,c,i})));
-    allCites = allCites.sort((a, b) => {
-        const yearA = parseInt(a.c.year, 10) || 0;
-        const yearB = parseInt(b.c.year, 10) || 0;
-        if (yearA !== yearB) return yearB - yearA;
-        const monthA = parseInt(a.c.month, 10) || 0;
-        const monthB = parseInt(b.c.month, 10) || 0;
-        return monthB - monthA;
-    });
+ if($("adminCitationGroupedList")){
+    $("adminCitationGroupedList").innerHTML = data.publications.map(p => {
+        const cites = sortCitations(citing(p));
+        const citesHtml = cites.map((c, i) => `
+            <div class="admin-record" style="background:var(--panel); margin-bottom:8px;">
+                <div>
+                    <strong>${esc(c.title)}</strong>
+                    <small>${esc(formatDate(c.month, c.year))} · ${esc(c.journal || '')}</small>
+                </div>
+                <div class="record-actions">
+                    <button data-edit-cite="${esc(p.id)}:${i}">Edit</button>
+                    <button data-del-cite="${esc(p.id)}:${i}">Delete</button>
+                </div>
+            </div>
+        `).join('');
 
-    $("adminCitationList").innerHTML = allCites.map(({p,c,i})=>`<div class="admin-record"><div><strong>${esc(c.title)}</strong><small>Cites: ${esc(p.title)} · ${esc(formatDate(c.month,c.year))}</small></div><div class="record-actions"><button data-edit-cite="${esc(p.id)}:${i}">Edit</button><button data-del-cite="${esc(p.id)}:${i}">Delete</button></div></div>`).join("")||"<p class='tiny-muted'>No citing papers added yet.</p>";
+        return `
+            <div class="citation-card panel" style="margin-bottom:15px; padding:15px; background:var(--soft); border:1px solid var(--line);">
+                <div class="citation-header" style="display:flex; justify-content:space-between; align-items:center; cursor:pointer;">
+                    <strong style="font-size:13px; padding-right:15px;">${esc(p.title)}</strong>
+                    <span class="muted" style="white-space:nowrap; font-size:11px;">${cites.length} citations ▼</span>
+                </div>
+                <div class="citation-body" hidden style="margin-top:15px; border-top:1px solid var(--line); padding-top:15px;">
+                    ${citesHtml || '<p class="tiny-muted" style="margin-bottom:15px;">No citing papers added yet.</p>'}
+                    <div class="form-slot"></div>
+                    <button class="secondary-btn" style="margin-top:10px;" data-add-cite-btn="${esc(p.id)}">+ Add citing paper</button>
+                </div>
+            </div>
+        `;
+    }).join('') || '<p class="tiny-muted">No publications added yet.</p>';
  }
 }
 function linkRow(link={title:"",url:""}){return `<div class="repeat-row"><input aria-label="Link title" placeholder="Link title (e.g. ORCID)" value="${esc(link.title)}"><input aria-label="Profile URL" placeholder="URL (https://…)" value="${esc(link.url)}"><button type="button" class="remove-link">Remove</button></div>`}
@@ -426,7 +439,16 @@ function updatePubPdfLabel(){const f=$("publicationForm");if(!f||!$("pubPdfName"
 function updateDegreePdfLabel(){const f=$("degreeForm");if(!f||!$("degreePdfName"))return;const n=f.elements.pdfName.value;$("degreePdfName").textContent=n?("Attached: "+n):"No PDF attached"}
 function resetPubForm(){const f=$("publicationForm");if(!f)return;f.reset();f.elements.id.value="";$("publicationFormTitle").textContent="Add publication";f.classList.add("hidden");updatePubPdfLabel()}
 function resetDegreeForm(){const f=$("degreeForm");if(!f)return;f.reset();const b=$("degreeSubmitBtn");if(b)b.textContent="Add degree";const c=$("cancelDegreeEdit");if(c)c.classList.add("hidden");updateDegreePdfLabel()}
-function resetCitationForm(){const f=$("citationForm");if(!f)return;f.reset();f.elements.citeIndex.value="";const b=$("citationSubmitBtn");if(b)b.textContent="Add citing paper";const c=$("cancelCitation");if(c)c.classList.add("hidden")}
+function resetCitationForm(){
+    const f=$("citationForm");if(!f)return;
+    f.reset();
+    f.elements.citeIndex.value="";
+    const b=$("citationSubmitBtn");if(b)b.textContent="Add citing paper";
+    const c=$("cancelCitation");if(c)c.classList.add("hidden");
+    f.classList.add("hidden");
+    const safeContainer=$("citationFormContainer");
+    if(safeContainer) safeContainer.appendChild(f);
+}
 function findDupPub(candidate,ignoreId){
  const t=sig(candidate.title),y=sig(candidate.year),doi=sig(candidate.doi);
  return data.publications.find(p=>p.id!==ignoreId&&((t&&sig(p.title)===t&&y===sig(p.year))||(doi&&sig(p.doi)===doi)));
@@ -509,13 +531,11 @@ function initAdmin(){
   const idx=o.citeIndex;
   const citeData={title:o.title,month:o.month,year:o.year,journal:o.journal,url:o.url};
   
+  // Removed the duplicate check here as requested!
   if(idx!=="" && idx!==undefined){
       const existingIdx=parseInt(idx,10);
-      const currentCites=p.citingPapers.filter((_,i)=>i!==existingIdx);
-      if(currentCites.some(c=>sig(c.title)===sig(o.title)&&sig(c.year)===sig(o.year))){toast("This citing paper is already recorded for that publication");return}
       p.citingPapers[existingIdx]=citeData;
   }else{
-      if(p.citingPapers.some(c=>sig(c.title)===sig(o.title)&&sig(c.year)===sig(o.year))){toast("This citing paper is already recorded for that publication");return}
       p.citingPapers.push(citeData);
   }
   
@@ -575,6 +595,29 @@ function initAdmin(){
   $("defaultTheme").value=data.settings.defaultTheme;
  };
  document.addEventListener("click",e=>{
+  const citHeader = e.target.closest(".citation-header");
+  if(citHeader) {
+      const body = citHeader.nextElementSibling;
+      if(body) body.hidden = !body.hidden;
+      return;
+  }
+
+  const addBtn = e.target.closest("[data-add-cite-btn]");
+  if(addBtn) {
+      const pubId = addBtn.dataset.addCiteBtn;
+      const form = $("citationForm");
+      const slot = addBtn.previousElementSibling; // The .form-slot div
+      form.reset();
+      form.elements.publicationId.value = pubId;
+      form.elements.citeIndex.value = "";
+      $("citationSubmitBtn").textContent = "Add citing paper";
+      $("cancelCitation").classList.add("hidden");
+      form.classList.remove("hidden");
+      slot.appendChild(form);
+      form.scrollIntoView({behavior:"smooth", block:"center"});
+      return;
+  }
+
   const ed=e.target.closest("[data-edit-degree]");
   if(ed){const deg=data.degrees.find(x=>x.id===ed.dataset.editDegree);if(!deg)return;
    fillForm($("degreeForm"),deg);updateDegreePdfLabel();
@@ -584,10 +627,27 @@ function initAdmin(){
   if(dp){if(!confirm("Delete this degree?"))return;data.degrees=data.degrees.filter(x=>x.id!==dp.dataset.delDegree);save();return}
   
   const ec=e.target.closest("[data-edit-cite]");
-  if(ec){const [id,i]=ec.dataset.editCite.split(":");const p=getPub(id);if(!p)return;const c=p.citingPapers[+i];if(!c)return;
-   const f=$("citationForm");f.elements.publicationId.value=id;f.elements.title.value=c.title;f.elements.month.value=c.month||"";f.elements.year.value=c.year||"";f.elements.journal.value=c.journal||"";f.elements.url.value=c.url||"";f.elements.citeIndex.value=i;
-   $("citationSubmitBtn").textContent="Update citing paper";$("cancelCitation").classList.remove("hidden");
-   f.scrollIntoView({behavior:"smooth",block:"center"});return}
+  if(ec){
+      const [id,i]=ec.dataset.editCite.split(":");
+      const p=getPub(id);if(!p)return;
+      const c=p.citingPapers[+i];if(!c)return;
+      const f=$("citationForm");
+      f.elements.publicationId.value=id;
+      f.elements.title.value=c.title;
+      f.elements.month.value=c.month||"";
+      f.elements.year.value=c.year||"";
+      f.elements.journal.value=c.journal||"";
+      f.elements.url.value=c.url||"";
+      f.elements.citeIndex.value=i;
+      $("citationSubmitBtn").textContent="Update citing paper";
+      $("cancelCitation").classList.remove("hidden");
+      const card = ec.closest(".citation-card");
+      const slot = card.querySelector(".form-slot");
+      f.classList.remove("hidden");
+      slot.appendChild(f);
+      f.scrollIntoView({behavior:"smooth", block:"center"});
+      return;
+  }
    
   const ep=e.target.closest("[data-edit-pub]");
   if(ep){const p=getPub(ep.dataset.editPub);if(!p)return;
