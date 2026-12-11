@@ -275,7 +275,13 @@ function renderPublicationList(){
  }
  
  $("publicationCount").textContent=`${arr.length} publication${arr.length===1?"":"s"}`;
- $("publicationList").innerHTML=arr.length?arr.map(p=>`<article class="pub-item"><div class="pub-row"><div><div class="pub-type">${esc(p.type||"Publication")}</div><a href="#" class="pub-title" data-detail="${esc(p.id)}">${esc(p.title||"Untitled publication")}</a><div class="pub-meta">${esc([p.journal,p.volume,p.pages].filter(Boolean).join(" · "))}</div><div class="pub-actions"><button data-cite="${esc(p.id)}">Cite</button><button data-cited="${esc(p.id)}">Cited papers (${citing(p).length})</button><button data-db="${esc(p.id)}">Major database links</button><button data-article="${esc(p.id)}">Read full article</button><button data-share="${esc(p.id)}">Share</button></div></div><div class="pub-count">${citing(p).length}</div><div class="pub-year">${esc(p.year||"—")}</div></div></article>`).join(""):"<div class='empty-state'>No publications match the selected filter.</div>";
+ $("publicationList").innerHTML=arr.length?arr.map(p=>{
+     // NEW: Format the Volume(Issue):Pages string
+     const volIssuePages = p.volume ? `${p.volume}${p.issue ? `(${p.issue})` : ""}${p.pages ? `:${p.pages}` : ""}` : (p.pages ? p.pages : "");
+     const metaStr = [p.journal, volIssuePages].filter(Boolean).join(" · ");
+
+     return `<article class="pub-item"><div class="pub-row"><div><div class="pub-type">${esc(p.type||"Publication")}</div><a href="#" class="pub-title" data-detail="${esc(p.id)}">${esc(p.title||"Untitled publication")}</a><div class="pub-meta">${esc(metaStr)}</div><div class="pub-actions"><button data-cite="${esc(p.id)}">Cite</button><button data-cited="${esc(p.id)}">Cited papers (${citing(p).length})</button><button data-db="${esc(p.id)}">Major database links</button><button data-article="${esc(p.id)}">Read full article</button><button data-share="${esc(p.id)}">Share</button></div></div><div class="pub-count">${citing(p).length}</div><div class="pub-year">${esc(p.year||"—")}</div></div></article>`;
+ }).join(""):"<div class='empty-state'>No publications match the selected filter.</div>";
 }
 function renderCharts(){
  if(!$("citationChart"))return;
@@ -284,7 +290,6 @@ function renderCharts(){
  $("citationChart").innerHTML=data.settings.yearChart&&sorted.length?sorted.map(y=>`<div class="bar-col"><span class="bar-value">${years[y]}</span><div class="bar" style="height:${Math.max(3,years[y]/max*100)}%"></div></div>`).join(""):"<div class='empty-state'>Citation-year data will appear here.</div>";
  $("citationChartLabels").innerHTML=data.settings.yearChart&&sorted.length?sorted.map(y=>`<span>${esc(y)}</span>`).join(""):"";
  
- // --- FIXED QUARTILE LOGIC ---
  // Filter out Preprints and Conference papers before calculating pie chart
  const validPubs = data.publications.filter(p => p.type !== "Preprint" && p.type !== "Conference paper");
  
