@@ -283,10 +283,17 @@ function renderCharts(){
  const sorted=Object.keys(years).sort((a,b)=>+a-+b).slice(-6);const max=Math.max(1,...sorted.map(y=>years[y]));
  $("citationChart").innerHTML=data.settings.yearChart&&sorted.length?sorted.map(y=>`<div class="bar-col"><span class="bar-value">${years[y]}</span><div class="bar" style="height:${Math.max(3,years[y]/max*100)}%"></div></div>`).join(""):"<div class='empty-state'>Citation-year data will appear here.</div>";
  $("citationChartLabels").innerHTML=data.settings.yearChart&&sorted.length?sorted.map(y=>`<span>${esc(y)}</span>`).join(""):"";
- const qs=["Q1","Q2","Q3","Q4","None"],colors=["#7fa38e","#8fa8bd","#d9a56a","#a89cc4","#c98880"],cnt=qs.map(q=>data.publications.filter(p=>(p.quartile||"None")===q).length),total=cnt.reduce((a,b)=>a+b,0);
+ 
+ // --- FIXED QUARTILE LOGIC ---
+ // Filter out Preprints and Conference papers before calculating pie chart
+ const validPubs = data.publications.filter(p => p.type !== "Preprint" && p.type !== "Conference paper");
+ 
+ const qs=["Q1","Q2","Q3","Q4","None"],colors=["#7fa38e","#8fa8bd","#d9a56a","#a89cc4","#c98880"],cnt=qs.map(q=>validPubs.filter(p=>(p.quartile||"None")===q).length),total=cnt.reduce((a,b)=>a+b,0);
+ 
  let start=0;const stops=cnt.map((v,i)=>{let end=start+(total?v/total*100:20);const s=`${colors[i]} ${start}% ${end}%`;start=end;return s});
  $("quartileChart").innerHTML=`<div class="pie" style="background:conic-gradient(${stops.join(",")})"></div>`;
  $("quartileLegend").innerHTML=qs.map((q,i)=>`<span><i class="dot" style="background:${colors[i]}"></i>${q} (${cnt[i]})</span>`).join("");
+ 
  const idx=[["Web of Science","wos"],["PubMed","pubmed"],["PubMed Central","pmc"],["Scopus","scopus"],["Other / not indexed","other"],["Preprint","preprint"],["Conference paper","conference"]];
  $("indexingList").innerHTML=idx.map(([label,k])=>`<div class="index-row"><span>${label}</span><strong>${data.publications.filter(p=>matchesFilter(p,k)).length}</strong></div>`).join("");
 }
@@ -404,7 +411,6 @@ function renderAdminLists(){
         const cites = sortCitations(citing(p));
         const citesHtml = cites.map((c) => {
             const originalIdx = p.citingPapers.indexOf(c);
-            // CHANGED: Added background:#ffffff and box-shadow for deeper white look
             return `
             <div class="admin-record" style="background:#ffffff; border:1px solid var(--line); margin-bottom:8px; box-shadow:0 2px 5px rgba(0,0,0,0.03);">
                 <div>
