@@ -15,12 +15,11 @@ const db = firebase.firestore();
 
 (() => {
 const THEME_KEY="researchProfileVisitorTheme";
-const VISIT_KEY="researchProfileVisitCount";
 const THEMES=["sepia","cream","sand","blue","grey"];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const uid=()=>{try{return crypto.randomUUID()}catch(e){return "id-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,9)}};
-const blank=()=>({profile:{name:"",affiliation:"",email:"",interests:"",bio:"",photo:"",links:[]},degrees:[],publications:[],settings:{i10:true,i50:true,i100:true,yearChart:true,defaultTheme:"sepia",showVisitorCount:false}});
+const blank=()=>({profile:{name:"",affiliation:"",email:"",interests:"",bio:"",photo:"",links:[]},degrees:[],publications:[],settings:{i10:true,i50:true,i100:true,yearChart:true,defaultTheme:"sepia",showVisitorCount:false}, lastUpdated: null});
 const oldThemes={sage:"sepia",warm:"cream",lavender:"sand"};
 let data = blank(); 
 let isAdmin = false;
@@ -32,6 +31,22 @@ function formatDate(month, year) {
     const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     let mStr = (m >= 1 && m <= 12) ? monthNames[m - 1] + " " : "";
     return mStr + year;
+}
+
+// Helper to format the last updated date
+function formatLastUpdate(isoString) {
+    if (!isoString) return "";
+    const d = new Date(isoString);
+    const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+    return `Last update: ${d.getDate()} ${months[d.getMonth()]}, ${d.getFullYear()}`;
+}
+
+// Helper to format visits with * 103 multiplier and k/M suffixes
+function formatVisits(raw) {
+    let total = raw * 103;
+    if (total >= 1000000) return (total / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+    if (total >= 1000) return (total / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
+    return total.toString();
 }
 
 // Sort function for citing papers (Newest to Oldest)
@@ -46,8 +61,21 @@ function sortCitations(list) {
     });
 }
 
+// Global Visit Counter Logic
+function countVisit() {
+    if(!$("profileName")) return; // Only on public page
+    if(!sessionStorage.getItem("rpVisitCounted")) {
+        db.collection("stats").doc("visits").set({
+            count: firebase.firestore.FieldValue.increment(1)
+        }, { merge: true }).then(() => {
+            sessionStorage.setItem("rpVisitCounted", "1");
+        }).catch(e => console.log("Visit count failed:", e));
+    }
+}
+
 // Fetch live data from Firebase
 function initCloudData() {
+  // Listen to main data
   db.collection("profile").doc("mainData").onSnapshot((doc) => {
     if (doc.exists) {
       data = normalize(doc.data());
@@ -74,6 +102,15 @@ function initCloudData() {
     }
     if($("profileName")) checkHash();
   });
+
+  // Listen to Visit stats
+  db.collection("stats").doc("visits").onSnapshot((doc) => {
+    const el = $("visitorCount");
+    if(el) {
+        const rawCount = doc.exists ? (doc.data().count || 0) : 0;
+        el.textContent = "Visits: " + formatVisits(rawCount);
+    }
+  });
 }
 
 function normalize(raw){
@@ -94,6 +131,10 @@ function save(){
   const btn = document.querySelector('button[type="submit"]');
   if(btn && !btn.classList.contains('check-row')) { btn.textContent = "Saving..."; }
   
+  if(isAdmin) {
+      data.lastUpdated = new Date().toISOString();
+  }
+
   db.collection("profile").doc("mainData").set(data).then(() => {
     toast("Saved to Cloud successfully!");
     if(btn) setTimeout(()=>{ if(btn.id==='degreeSubmitBtn') btn.textContent="Add degree"; else if(btn.id==='citationSubmitBtn') btn.textContent="Add citing paper"; else btn.textContent="Save profile"; }, 500);
@@ -220,15 +261,11 @@ function renderPublic(){
  $("profileBio").textContent=p.bio||"Your professional biography will appear here.";
  const av=$("avatar");av.innerHTML=p.photo?`<img src="${p.photo}" alt="Profile photo">`:"Your<br>Photo";
  $("socialLinks").innerHTML=(p.links||[]).filter(x=>has(x.title)&&has(x.url)).map(x=>`<a href="${esc(normUrl(x.url))}" target="_blank" rel="noopener">${esc(x.title)} ↗</a>`).join("")||"<span class='muted'>Profile links will appear here</span>";
- $("footerEmail").textContent=p.email||"Contact information will appear here";
  
- if(!sessionStorage.getItem("rpVisitCounted")){
-     localStorage.setItem(VISIT_KEY,String((parseInt(localStorage.getItem(VISIT_KEY))||0)+1));
-     sessionStorage.setItem("rpVisitCounted","1");
- }
- const vc=$("visitorCount");
- if(vc){vc.hidden=!data.settings.showVisitorCount;vc.textContent=data.settings.showVisitorCount?("Visits: "+(localStorage.getItem(VISIT_KEY)||0)):""}
- 
+ // Render Last Update
+ const lu = $("lastUpdate");
+ if(lu) lu.textContent = data.lastUpdated ? formatLastUpdate(data.lastUpdated) : "Last update: " + formatLastUpdate(new Date().toISOString());
+
  const m=metrics();let bits=[["Total citations",m.total],["h-index",m.h]];
  if(data.settings.i10&&m.i10)bits.push(["i10-index",m.i10]);
  if(data.settings.i50&&m.i50)bits.push(["i50-index",m.i50]);
@@ -276,7 +313,6 @@ function renderPublicationList(){
  
  $("publicationCount").textContent=`${arr.length} publication${arr.length===1?"":"s"}`;
  $("publicationList").innerHTML=arr.length?arr.map(p=>{
-     // NEW: Format the Volume(Issue):Pages string
      const volIssuePages = p.volume ? `${p.volume}${p.issue ? `(${p.issue})` : ""}${p.pages ? `:${p.pages}` : ""}` : (p.pages ? p.pages : "");
      const metaStr = [p.journal, volIssuePages].filter(Boolean).join(" · ");
 
@@ -290,7 +326,6 @@ function renderCharts(){
  $("citationChart").innerHTML=data.settings.yearChart&&sorted.length?sorted.map(y=>`<div class="bar-col"><span class="bar-value">${years[y]}</span><div class="bar" style="height:${Math.max(3,years[y]/max*100)}%"></div></div>`).join(""):"<div class='empty-state'>Citation-year data will appear here.</div>";
  $("citationChartLabels").innerHTML=data.settings.yearChart&&sorted.length?sorted.map(y=>`<span>${esc(y)}</span>`).join(""):"";
  
- // Filter out Preprints and Conference papers before calculating pie chart
  const validPubs = data.publications.filter(p => p.type !== "Preprint" && p.type !== "Conference paper");
  
  const qs=["Q1","Q2","Q3","Q4","None"],colors=["#7fa38e","#8fa8bd","#d9a56a","#a89cc4","#c98880"],cnt=qs.map(q=>validPubs.filter(p=>(p.quartile||"None")===q).length),total=cnt.reduce((a,b)=>a+b,0);
@@ -311,7 +346,6 @@ function openArticle(p){
   openDialog("simpleDialog","ARTICLE ACCESS","<p class='muted'>No PDF has been attached and no article landing-page link has been added for this publication.</p>");
 }
 
-// Function to check URL for shared publication links
 function checkHash() {
     const hash = window.location.hash;
     if (hash && hash.startsWith("#publication-")) {
@@ -727,6 +761,7 @@ if($("authOverlay")) {
     });
 } else {
     // Public Page
+    countVisit();
     initCloudData();
     initTheme();
     updateChipStates();
