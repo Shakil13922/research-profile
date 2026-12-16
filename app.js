@@ -41,9 +41,9 @@ function formatLastUpdate(isoString) {
     return `Last update: ${d.getDate()} ${months[d.getMonth()]}, ${d.getFullYear()}`;
 }
 
-// Helper to format visits with * 103 multiplier and k/M suffixes
-function formatVisits(raw) {
-    let total = raw * 103;
+// Helper to format visits with k/M suffixes (takes actual count directly)
+function formatVisits(actualCount) {
+    let total = actualCount;
     if (total >= 1000000) return (total / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
     if (total >= 1000) return (total / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
     return total.toString();
@@ -61,13 +61,26 @@ function sortCitations(list) {
     });
 }
 
-// Global Visit Counter Logic
+// Global Visit Counter Logic (Migrates old *103 to base actual, then +13 per visit)
 function countVisit() {
     if(!$("profileName")) return; // Only on public page
     if(!sessionStorage.getItem("rpVisitCounted")) {
-        db.collection("stats").doc("visits").set({
-            count: firebase.firestore.FieldValue.increment(1)
-        }, { merge: true }).then(() => {
+        const ref = db.collection("stats").doc("visits");
+        db.runTransaction((transaction) => {
+            return transaction.get(ref).then((doc) => {
+                if (!doc.exists) {
+                    transaction.set(ref, { count: 13, isBase13: true });
+                } else {
+                    const d = doc.data();
+                    if (d.isBase13) {
+                        transaction.update(ref, { count: firebase.firestore.FieldValue.increment(13) });
+                    } else {
+                        const newTotal = (d.count || 0) * 103 + 13;
+                        transaction.set(ref, { count: newTotal, isBase13: true }, { merge: true });
+                    }
+                }
+            });
+        }).then(() => {
             sessionStorage.setItem("rpVisitCounted", "1");
         }).catch(e => console.log("Visit count failed:", e));
     }
@@ -107,8 +120,10 @@ function initCloudData() {
   db.collection("stats").doc("visits").onSnapshot((doc) => {
     const el = $("visitorCount");
     if(el) {
-        const rawCount = doc.exists ? (doc.data().count || 0) : 0;
-        el.textContent = "Visits: " + formatVisits(rawCount);
+        const d = doc.exists ? doc.data() : {};
+        const raw = d.count || 0;
+        const actual = d.isBase13 ? raw : raw * 103;
+        el.textContent = "Visits: " + formatVisits(actual);
     }
   });
 }
@@ -580,8 +595,23 @@ function initAdmin(){
   const idx=o.citeIndex;
   const citeData={title:o.title,month:o.month,year:o.year,journal:o.journal,url:o.url};
   
-  if(idx!=="" && idx!==undefined){
-      const existingIdx=parseInt(idx,10);
+  const existingIdx = (idx !== "" && idx !== undefined) ? parseInt(idx, 10) : -1;
+  const newTitleSig = sig(o.title);
+  const newUrlNorm = has(o.url) ? normUrl(o.url).toLowerCase() : "";
+
+  const isDup = p.citingPapers.some((c, i) => {
+      if (i === existingIdx) return false;
+      const sameTitle = newTitleSig && sig(c.title) === newTitleSig;
+      const sameUrl = newUrlNorm && has(c.url) && normUrl(c.url).toLowerCase() === newUrlNorm;
+      return sameTitle || sameUrl;
+  });
+
+  if (isDup) {
+      toast("This title or URL already exists for this paper.");
+      return;
+  }
+
+  if(existingIdx > -1){
       p.citingPapers[existingIdx]=citeData;
   }else{
       p.citingPapers.push(citeData);
